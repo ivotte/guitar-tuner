@@ -1,5 +1,5 @@
 // Bump the version whenever any cached file changes.
-const VERSION = '3';
+const VERSION = '4';
 const CACHE = `gitarrenstimmer-v${VERSION}`;
 const ASSETS = [
   './',
@@ -9,6 +9,7 @@ const ASSETS = [
   'js/pitch.js',
   'js/tuning.js',
   'js/refresh.js',
+  'js/tracker.js',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',

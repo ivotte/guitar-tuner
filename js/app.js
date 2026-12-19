@@ -1,4 +1,4 @@
-import { detectPitch } from './pitch.js';
+import { PitchTracker } from './tracker.js';
 import { STANDARD_TUNING, midiToFreq, nearestString } from './tuning.js';
 import { initSwipeRefresh, updateAndReload, getAppVersion } from './refresh.js';
 
@@ -8,9 +8,7 @@ const IN_TUNE_CENTS = 3;
 const CLOSE_CENTS = 10;
 const MAX_DISPLAY_CENTS = 50;
 const NEEDLE_MAX_DEG = 70;
-const HOLD_MS = 1200;
 const FFT_SIZE = 2048; // ~43 ms analysis window: short enough to react fast, long enough for low E
-const MEDIAN_FRAMES = 3;
 const A4_MIN = 430;
 const A4_MAX = 450;
 
@@ -32,8 +30,7 @@ const state = {
   stream: null,
   buffer: null,
   raf: 0,
-  history: [],
-  lastHit: 0,
+  tracker: new PitchTracker(),
   smoothCents: 0,
   wakeLock: null,
 };
@@ -127,7 +124,7 @@ async function start() {
     source.connect(state.analyser);
     state.buffer = new Float32Array(state.analyser.fftSize);
     state.running = true;
-    state.history = [];
+    state.tracker.reset();
     els.start.textContent = 'Stopp';
     els.start.classList.add('running');
     els.hint.textContent = 'Schlage eine Saite an.';
@@ -165,31 +162,13 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && state.running) requestWakeLock();
 });
 
-function median(arr) {
-  const s = [...arr].sort((a, b) => a - b);
-  return s[s.length >> 1];
-}
-
 function loop() {
   if (!state.running) return;
   state.raf = requestAnimationFrame(loop);
   state.analyser.getFloatTimeDomainData(state.buffer);
-  const result = detectPitch(state.buffer, state.ctx.sampleRate);
-  const now = performance.now();
-
-  if (result) {
-    // Drop the history if the pitch jumped (new string plucked).
-    const last = state.history[state.history.length - 1];
-    const jumped = !last || Math.abs(1200 * Math.log2(result.freq / last)) > 50;
-    if (jumped) state.history = [];
-    state.history.push(result.freq);
-    if (state.history.length > MEDIAN_FRAMES) state.history.shift();
-    state.lastHit = now;
-    showPitch(median(state.history), jumped);
-  } else if (now - state.lastHit > HOLD_MS) {
-    state.history = [];
-    showIdle();
-  }
+  const r = state.tracker.process(state.buffer, state.ctx.sampleRate, performance.now());
+  if (r.state === 'tone') showPitch(r.freq, r.isNew);
+  else if (r.state === 'idle') showStale();
 }
 
 // ---------- Rendering ----------
@@ -223,6 +202,13 @@ function showPitch(freq, snap = false) {
     : state.smoothCents < 0 ? 'Zu tief, Saite höher stimmen ↑' : 'Zu hoch, Saite tiefer stimmen ↓';
 
   for (const b of els.strings.children) b.classList.toggle('detected', b.dataset.id === target.id);
+}
+
+/** Tone has faded: keep the last reading visible, but dimmed. */
+function showStale() {
+  if (els.gauge.dataset.state === 'idle' || els.gauge.dataset.state === 'stale') return;
+  els.gauge.dataset.state = 'stale';
+  els.hint.textContent = 'Letzter Messwert · schlage die Saite erneut an.';
 }
 
 function showIdle() {
