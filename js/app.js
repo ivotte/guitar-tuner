@@ -8,14 +8,14 @@ const IN_TUNE_CENTS = 3;
 const CLOSE_CENTS = 10;
 const MAX_DISPLAY_CENTS = 50;
 const NEEDLE_MAX_DEG = 70;
-const FFT_SIZE = 2048; // ~43 ms analysis window: short enough to react fast, long enough for low E
+const FFT_SIZE = 4096; // full buffer (~85 ms) used for low E; higher strings use the newest 2048 samples
 const A4_MIN = 430;
 const A4_MAX = 450;
 
 const $ = (id) => document.getElementById(id);
 const els = {
   gauge: $('gauge'), needle: $('needle'), ticks: $('ticks'),
-  note: $('note'), cents: $('cents'), freq: $('freq'), hint: $('hint'),
+  level: $('level'), note: $('note'), cents: $('cents'), freq: $('freq'), hint: $('hint'),
   auto: $('auto'), strings: $('strings'), start: $('start'), play: $('play'),
   a4: $('a4'), a4Down: $('a4-down'), a4Up: $('a4-up'), source: $('source-link'),
 };
@@ -167,6 +167,9 @@ function loop() {
   state.raf = requestAnimationFrame(loop);
   state.analyser.getFloatTimeDomainData(state.buffer);
   const r = state.tracker.process(state.buffer, state.ctx.sampleRate, performance.now());
+  // Level meter: -60 dBFS .. -10 dBFS mapped to 0..100 %
+  const db = 20 * Math.log10(Math.max(state.tracker.prevRms, 1e-6));
+  els.level.style.width = `${Math.max(0, Math.min(100, ((db + 60) / 50) * 100))}%`;
   if (r.state === 'tone') showPitch(r.freq, r.isNew);
   else if (r.state === 'idle') showStale();
 }
@@ -212,6 +215,7 @@ function showStale() {
 }
 
 function showIdle() {
+  els.level.style.width = '0';
   els.gauge.dataset.state = 'idle';
   els.needle.style.transform = 'rotate(0deg)';
   state.smoothCents = 0;

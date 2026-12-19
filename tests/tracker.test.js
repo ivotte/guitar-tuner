@@ -73,3 +73,43 @@ test('nach Ende des Tons erst Halten, dann Leerlauf', () => {
   assert.equal(tracker.process(silence, SR, t).state, 'hold');
   assert.equal(tracker.process(silence, SR, t + 600).state, 'idle');
 });
+
+test('leise tiefe E-Saite mit schwachem Grundton wird erkannt (Handy-Mikrofon)', () => {
+  const rand = makeRand(11);
+  const tracker = new PitchTracker();
+  const LONG = 4096;
+  const frames = Array.from({ length: 30 }, (_, i) => {
+    const buf = new Float32Array(LONG);
+    for (let j = 0; j < LONG; j++) {
+      const t = (i * 800 + j) / SR;
+      let v = 0.05 * Math.sin(2 * Math.PI * 82.41 * t); // fundamental almost gone
+      [1, 0.8, 0.6, 0.4, 0.3].forEach((a, k) => { v += a * Math.sin(2 * Math.PI * 82.41 * (k + 2) * t + k); });
+      buf[j] = 0.0012 * v + 0.0004 * rand();
+    }
+    return buf;
+  });
+  const res = frames.map((b, i) => tracker.process(b, SR, i * (800 / SR) * 1000));
+  const tones = res.filter((r) => r.state === 'tone');
+  assert.ok(tones.length > 20, `nur ${tones.length} von 30 Frames erkannt`);
+  for (const r of tones) assert.ok(Math.abs(1200 * Math.log2(r.freq / 82.41)) < 5, `falsch: ${r.freq}`);
+});
+
+test('kurzer Sprung auf den 2. Oberton bleibt bei der tiefen E-Saite', () => {
+  const tracker = new PitchTracker();
+  const sine = (f, amp) => new Float32Array(4096).map((_, i) => amp * Math.sin(2 * Math.PI * f * i / SR));
+  for (let i = 0; i < 10; i++) tracker.process(sine(82.41, 0.05), SR, i * 17);
+  const r = tracker.process(sine(164.82, 0.05), SR, 10 * 17);
+  assert.equal(r.state, 'tone');
+  assert.ok(Math.abs(1200 * Math.log2(r.freq / 82.41)) < 5, `gesprungen auf ${r.freq}`);
+});
+
+test('neu angeschlagene andere Saite wird trotz Oberton-Beziehung übernommen', () => {
+  const tracker = new PitchTracker();
+  const sine = (f, amp) => new Float32Array(4096).map((_, i) => amp * Math.sin(2 * Math.PI * f * i / SR));
+  for (let i = 0; i < 10; i++) tracker.process(sine(82.41, 0.01), SR, i * 17);
+  // H string (≈ 3rd harmonic of low E), plucked loudly
+  let r;
+  for (let i = 10; i < 16; i++) r = tracker.process(sine(246.94, 0.1), SR, i * 17);
+  assert.equal(r.state, 'tone');
+  assert.ok(Math.abs(1200 * Math.log2(r.freq / 246.94)) < 5, `erkannt: ${r.freq}`);
+});
