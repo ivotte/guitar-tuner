@@ -1,5 +1,6 @@
 import { detectPitch } from './pitch.js';
 import { STANDARD_TUNING, midiToFreq, nearestString } from './tuning.js';
+import { initSwipeRefresh, updateAndReload, getAppVersion } from './refresh.js';
 
 const SOURCE_URL = 'https://github.com/ivotte/guitar-tuner';
 
@@ -274,4 +275,12 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
   });
+  navigator.serviceWorker.ready.then(() => getAppVersion()).then((v) => {
+    if (v) $('version').textContent = `Version ${v}`;
+  });
 }
+
+initSwipeRefresh({
+  indicator: $('refresh'),
+  onRefresh: () => { if (state.running) stop(); updateAndReload(); },
+});
