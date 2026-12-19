@@ -51,7 +51,7 @@ html, body {
   stroke-width: 3;
   stroke-linecap: round;
   transform-origin: 100px 100px;
-  transition: transform 90ms linear, stroke 150ms;
+  transition: transform 40ms linear, stroke 150ms;
 }
 .hub { fill: var(--fg); }
 

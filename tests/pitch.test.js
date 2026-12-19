@@ -4,7 +4,7 @@ import { detectPitch } from '../js/pitch.js';
 import { STANDARD_TUNING, midiToFreq, nearestString, nearestNote } from '../js/tuning.js';
 
 const SR = 48000;
-const N = 4096;
+const N = 2048; // matches FFT_SIZE in js/app.js
 
 /** Plucked-string-like signal: fundamental plus decaying harmonics and a little noise. */
 function guitarLike(freq, { harmonics = [1, 0.6, 0.4, 0.25, 0.15], noise = 0.01, seed = 1 } = {}) {
@@ -65,4 +65,13 @@ test('Kammerton-Einstellung wird berücksichtigt', () => {
   const ns = nearestString(midiToFreq(45, 442), 442);
   assert.equal(ns.string.id, 'A2');
   assert.ok(Math.abs(ns.cents) < 0.01);
+});
+
+test('tiefe E-Saite auch bei 44,1 kHz Abtastrate', () => {
+  const f = midiToFreq(40);
+  const sr = 44100;
+  const buf = new Float32Array(N).map((_, i) => 0.3 * (Math.sin(2 * Math.PI * f * i / sr) + 0.6 * Math.sin(4 * Math.PI * f * i / sr)));
+  const r = detectPitch(buf, sr);
+  assert.ok(r);
+  assert.ok(Math.abs(cents(r.freq, f)) < 1, `erkannt: ${r.freq}`);
 });

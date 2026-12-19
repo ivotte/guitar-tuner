@@ -8,6 +8,8 @@ const CLOSE_CENTS = 10;
 const MAX_DISPLAY_CENTS = 50;
 const NEEDLE_MAX_DEG = 70;
 const HOLD_MS = 1200;
+const FFT_SIZE = 2048; // ~43 ms analysis window: short enough to react fast, long enough for low E
+const MEDIAN_FRAMES = 3;
 const A4_MIN = 430;
 const A4_MAX = 450;
 
@@ -120,7 +122,7 @@ async function start() {
     });
     const source = ctx.createMediaStreamSource(state.stream);
     state.analyser = ctx.createAnalyser();
-    state.analyser.fftSize = 4096;
+    state.analyser.fftSize = FFT_SIZE;
     source.connect(state.analyser);
     state.buffer = new Float32Array(state.analyser.fftSize);
     state.running = true;
@@ -177,11 +179,12 @@ function loop() {
   if (result) {
     // Drop the history if the pitch jumped (new string plucked).
     const last = state.history[state.history.length - 1];
-    if (last && Math.abs(1200 * Math.log2(result.freq / last)) > 50) state.history = [];
+    const jumped = !last || Math.abs(1200 * Math.log2(result.freq / last)) > 50;
+    if (jumped) state.history = [];
     state.history.push(result.freq);
-    if (state.history.length > 5) state.history.shift();
+    if (state.history.length > MEDIAN_FRAMES) state.history.shift();
     state.lastHit = now;
-    showPitch(median(state.history));
+    showPitch(median(state.history), jumped);
   } else if (now - state.lastHit > HOLD_MS) {
     state.history = [];
     showIdle();
@@ -190,7 +193,7 @@ function loop() {
 
 // ---------- Rendering ----------
 
-function showPitch(freq) {
+function showPitch(freq, snap = false) {
   let target;
   let cents;
   if (state.auto) {
@@ -202,18 +205,21 @@ function showPitch(freq) {
     cents = 1200 * Math.log2(freq / midiToFreq(target.midi, state.a4));
   }
 
-  state.smoothCents = state.smoothCents * 0.6 + cents * 0.4;
+  // Adaptive smoothing: calm when nearly steady, follows real changes immediately.
+  const diff = cents - state.smoothCents;
+  const alpha = snap ? 1 : Math.min(1, 0.4 + Math.abs(diff) / 8);
+  state.smoothCents += alpha * diff;
   const shown = Math.max(-MAX_DISPLAY_CENTS, Math.min(MAX_DISPLAY_CENTS, state.smoothCents));
   els.needle.style.transform = `rotate(${(shown / MAX_DISPLAY_CENTS) * NEEDLE_MAX_DEG}deg)`;
 
-  const abs = Math.abs(cents);
+  const abs = Math.abs(state.smoothCents);
   els.gauge.dataset.state = abs <= IN_TUNE_CENTS ? 'ok' : abs <= CLOSE_CENTS ? 'close' : 'off';
   els.note.innerHTML = `${target.name}<sub>${target.octave}</sub>`;
-  const rounded = Math.round(cents);
+  const rounded = Math.round(state.smoothCents);
   els.cents.textContent = `${rounded > 0 ? '+' : ''}${rounded} Cent`;
   els.freq.textContent = `${freq.toFixed(1)} Hz · Ziel ${midiToFreq(target.midi, state.a4).toFixed(1)} Hz`;
   els.hint.textContent = abs <= IN_TUNE_CENTS ? 'Gestimmt ✓'
-    : cents < 0 ? 'Zu tief, Saite höher stimmen ↑' : 'Zu hoch, Saite tiefer stimmen ↓';
+    : state.smoothCents < 0 ? 'Zu tief, Saite höher stimmen ↑' : 'Zu hoch, Saite tiefer stimmen ↓';
 
   for (const b of els.strings.children) b.classList.toggle('detected', b.dataset.id === target.id);
 }

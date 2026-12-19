@@ -1,5 +1,5 @@
 // Bump the version whenever any cached file changes.
-const CACHE = 'gitarrenstimmer-v1';
+const CACHE = 'gitarrenstimmer-v2';
 const ASSETS = [
   './',
   'index.html',
