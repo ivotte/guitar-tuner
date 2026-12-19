@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gitarrenstimmer</title>
+  <meta name="description" content="Gitarrenstimmer für die Standardstimmung E A D G H E. Läuft im Browser, auch offline.">
+  <meta name="theme-color" content="#14161a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1>Gitarrenstimmer</h1>
+      <p class="subtitle">Standardstimmung · E A D G H e</p>
+    </header>
+
+    <section class="display" aria-live="polite">
+      <div class="gauge" id="gauge" data-state="idle">
+        <svg viewBox="0 0 200 110" class="gauge-svg" aria-hidden="true">
+          <path class="arc" d="M 20 100 A 80 80 0 0 1 180 100" />
+          <g class="ticks" id="ticks"></g>
+          <line class="needle" id="needle" x1="100" y1="100" x2="100" y2="28" />
+          <circle class="hub" cx="100" cy="100" r="5" />
+        </svg>
+        <div class="readout">
+          <div class="note" id="note">–</div>
+          <div class="cents" id="cents">&nbsp;</div>
+          <div class="freq" id="freq">&nbsp;</div>
+        </div>
+      </div>
+      <p class="hint" id="hint">Tippe auf „Start“ und erlaube den Mikrofonzugriff.</p>
+    </section>
+
+    <section class="strings" aria-label="Saite wählen">
+      <button class="mode active" id="auto" aria-pressed="true">Auto</button>
+      <div class="string-buttons" id="strings"></div>
+    </section>
+
+    <section class="controls">
+      <button class="primary" id="start">Start</button>
+      <button id="play" title="Referenzton der gewählten Saite abspielen" disabled>♪ Referenzton</button>
+      <label class="a4">
+        Kammerton a′
+        <span class="stepper">
+          <button id="a4-down" aria-label="Kammerton verringern">−</button>
+          <output id="a4">440</output> Hz
+          <button id="a4-up" aria-label="Kammerton erhöhen">+</button>
+        </span>
+      </label>
+    </section>
+
+    <footer class="foot">
+      <a href="https://github.com/ivotte/guitar-tuner" id="source-link" rel="noopener">Quellcode</a> · MIT-Lizenz
+    </footer>
+  </main>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

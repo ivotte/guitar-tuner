@@ -1,0 +1,12 @@
+{
+  "name": "guitar-tuner",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Gitarrenstimmer als Progressive Web App, ohne Abhängigkeiten.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "sh run-local.sh"
+  }
+}
